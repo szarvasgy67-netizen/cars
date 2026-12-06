@@ -395,14 +395,13 @@ with tab3:
             "Jellemző típushibák": s["Tipushibak"]
         }
 
-    r1 = riport_sor("1. Autó (Saját / Jelenlegi)", idx1)
-    r2 = riport_sor("2. Autó (Feleség / Kiszemelt)", idx2)
+    r1 = riport_sor("🅰️ 1. Autó (pl. Saját / Jelenlegi)", idx1)
+    r2 = riport_sor("🅱️ 2. Autó (pl. Feleség / Kiszemelt)", idx2)
     riport_df = pd.DataFrame([r1, r2])
 
-    # PDF generálás (magyar ékezetek biztonságos kezelésével)
     from fpdf import FPDF
     def ekezet_tiszta(szoveg):
-        csere = {"ő": "o", "Ő": "O", "ű": "u", "Ű": "U"}
+        csere = {"ő": "o", "Ő": "O", "ű": "u", "Ű": "U", "🅰️": "[1]", "🅱️": "[2]"}
         for k, v in csere.items():
             szoveg = str(szoveg).replace(k, v)
         return szoveg.encode("latin-1", "replace").decode("latin-1")
@@ -410,14 +409,15 @@ with tab3:
     pdf = FPDF()
     pdf.add_page()
     pdf.set_font("Helvetica", "B", 16)
-    pdf.cell(0, 10, ekezet_tiszta("Auto Koltseg, Ertekvesztes es Statusz Riport"), ln=True)
+    pdf.cell(0, 10, ekezet_tiszta("Auto Koltseg, Ertekvesztes es Statusz Riport"), new_x="LMARGIN", new_y="NEXT")
     pdf.set_font("Helvetica", "", 11)
-    pdf.cell(0, 8, ekezet_tiszta(f"Eves futasteljesitmeny: {eves_km:,} km | Uzemanyag: {uzemanyag_ar} Ft/l"), ln=True)
+    pdf.cell(0, 8, ekezet_tiszta(f"Eves futasteljesitmeny: {eves_km:,} km | Uzemanyag: {uzemanyag_ar} Ft/l"), new_x="LMARGIN", new_y="NEXT")
     pdf.ln(5)
 
     for r in [r1, r2]:
         pdf.set_font("Helvetica", "B", 13)
-        pdf.cell(0, 9, ekezet_tiszta(f"{r['Szerep']}: {r['Modell']}"), ln=True)
+        pdf.set_x(pdf.l_margin)
+        pdf.cell(0, 9, ekezet_tiszta(f"{r['Szerep']}: {r['Modell']}"), new_x="LMARGIN", new_y="NEXT")
         pdf.set_font("Helvetica", "", 10)
         sorok = [
             f"Kategoria: {r['Kategória']} | Statusz: {r['Státusz (1-10)']}/10 | Vasarlas: {r['Vásárlási mód']}",
@@ -430,6 +430,23 @@ with tab3:
             pdf.set_x(pdf.l_margin)
             pdf.multi_cell(0, 6, ekezet_tiszta(s_txt), new_x="LMARGIN", new_y="NEXT")
         pdf.ln(4)
+
+    pdf_bytes = bytes(pdf.output())
+    csv_export = riport_df.to_csv(index=False, sep=";").encode("utf-8-sig")
+
+    b1, b2 = st.columns(2)
+    b1.download_button(
+        label="⬇️ Letöltés Excel / CSV formátumban",
+        data=csv_export,
+        file_name="auto_koltseg_parbaj.csv",
+        mime="text/csv"
+    )
+    b2.download_button(
+        label="📄 Letöltés nyomtatható PDF riportként",
+        data=pdf_bytes,
+        file_name="auto_koltseg_parbaj.pdf",
+        mime="application/pdf"
+    )
 
 
 
