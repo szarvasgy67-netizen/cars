@@ -324,12 +324,12 @@ with tab3:
             st.caption(f"Érzékelt hajtáslánc: **{hajtas}** | Státusz: **{s['Statusz']}/10**")
 
             c1, c2 = st.columns(2)
-            l_100 = c1.number_input("Átlagfogyasztás (liter/100 km):", 0.0, 25.0, fogy_l, step=0.2, key=f"l_{cim}")
-            kwh_100 = c2.number_input("Áramfogyasztás (kWh/100 km):", 0.0, 35.0, fogy_kwh, step=0.5, key=f"kwh_{cim}")
+            l_100 = c1.number_input("Átlagfogyasztás (liter/100 km):", 0.0, 25.0, fogy_l, step=0.2, key=f"l_{cim}_{m_nev}")
+            kwh_100 = c2.number_input("Áramfogyasztás (kWh/100 km):", 0.0, 35.0, fogy_kwh, step=0.5, key=f"kwh_{cim}_{m_nev}")
 
-            otthoni_arany = st.slider("Otthoni töltés aránya (%):", 0, 100, 80, step=10, key=f"ott_{cim}") if kwh_100 > 0 else 100
-            casco_kgfb_ev = st.number_input("Éves CASCO + KGFB (ezer Ft):", 80, 2500, int(s["Uj_ar"] * 22), step=20, key=f"bizt_{cim}")
-            ado_gumi_ev = st.number_input("Éves adók + gumi amortizáció (ezer Ft):", 50, 1500, int((cegautoado_ho * 12 / 1000) + 120), step=20, key=f"ado_{cim}")
+            otthoni_arany = st.slider("Otthoni töltés aránya (%):", 0, 100, 80, step=10, key=f"ott_{cim}_{m_nev}") if kwh_100 > 0 else 100
+            casco_kgfb_ev = st.number_input("Éves CASCO + KGFB (ezer Ft):", 80, 2500, int(s["Uj_ar"] * 22), step=20, key=f"bizt_{cim}_{m_nev}")
+            ado_gumi_ev = st.number_input("Éves adók + gumi amortizáció (ezer Ft):", 50, 1500, int((cegautoado_ho * 12 / 1000) + 120), step=20, key=f"ado_{cim}_{m_nev}")
 
             eves_uzemanyag_eft = ((eves_km / 100.0) * l_100 * uzemanyag_ar) / 1000.0
             atlag_aram_ar = (aram_ar_otthon * (otthoni_arany / 100.0)) + (aram_ar_utcai * (1 - otthoni_arany / 100.0))
@@ -357,7 +357,8 @@ with tab3:
 
     modellek = df_all["Modell"].tolist()
     idx1 = next((i for i, m in enumerate(modellek) if "Mondeo" in m), 0)
-    idx2 = next((i for i, m in enumerate(modellek) if "X1" in m), min(1, len(modellek)-1))
+    idx2 = next((i for i, m in enumerate(modellek) if "PHEV" in m and "X1" in m), min(1, len(modellek)-1))
 
     auto_kartya(col_a, "🅰️ 1. Autó (pl. Saját / Jelenlegi)", idx1)
     auto_kartya(col_b, "🅱️ 2. Autó (pl. Feleség / Kiszemelt)", idx2)
+
