@@ -10,14 +10,13 @@ st.markdown(
     "**5 és 10 éves valós nettó költség**, **vállalati státuszérték** és **típushibák** alapján!"
 )
 
-@st.cache_data
 def load_data():
     return pd.read_csv("cars_data.csv")
 
 try:
     df_all = load_data()
 except FileNotFoundError:
-    st.error("Hiányzik a `cars_data.csv` fájl a repóból! Töltsd fel az adatbázis fájlt is.")
+    st.error("Hiányzik a `cars_data.csv` fájl a repóból!")
     st.stop()
 
 # Oldalsáv - Szűrők
@@ -26,7 +25,7 @@ osszes_kat = sorted(df_all["Kategoria"].unique().tolist())
 valasztott_kat = st.sidebar.multiselect(
     "Kategóriák kiválasztása:",
     options=osszes_kat,
-    default=osszes_kat[:2]  # Alapból az első 2 kategória aktív a gyors áttekintéshez
+    default=osszes_kat[:4]  # Alapból az első 4 kategória aktív
 )
 
 kereses = st.sidebar.text_input("Keresés modellre (pl. Mondeo, Octavia, RAV4):")
@@ -44,10 +43,35 @@ if df.empty:
 st.sidebar.header("⏱️ Vizsgált időtáv")
 idotav = st.sidebar.radio("Mennyi ideig tartod meg az autót?", ["5 év", "10 év"], index=1)
 
+# --- ÚJ RÉSZ: Kategóriára szabott vagy egyéni súlyozás ---
 st.sidebar.header("⚖️ Prioritások (Súlyozás)")
-w_netto_koltseg = st.sidebar.slider("Valós nettó költség (Értékvesztés + Szerviz)", 0, 100, 40)
-w_uj_ar = st.sidebar.slider("Kezdeti tőkeigény (Új ár)", 0, 100, 20)
-w_statusz = st.sidebar.slider("Státusz és presztízs", 0, 100, 40)
+suly_mod = st.sidebar.radio(
+    "Hogyan számoljon az algoritmus?",
+    ["Automatikus (típusra szabott alapbeállítás)", "Egyéni (csúszkákkal állítható)"]
+)
+
+# Kategóriánkénti tipikus vásárlói súlyok (Költség %, Új ár %, Státusz %)
+kategoria_sulyok = {
+    "1. Kisautók (Top 15)": (45, 45, 10),
+    "2. Kompakt kategória (Top 20)": (45, 35, 20),
+    "3. SUV-ok (Top 25)": (40, 30, 30),
+    "4. Közép & Felsőkategória (Top 20)": (35, 20, 45),
+    "5. Szuperluxus & Szupersport": (15, 10, 75),
+}
+
+if suly_mod == "Egyéni (csúszkákkal állítható)":
+    w_netto_koltseg = st.sidebar.slider("Valós nettó költség (Értékvesztés + Szerviz)", 0, 100, 40)
+    w_uj_ar = st.sidebar.slider("Kezdeti tőkeigény (Új ár)", 0, 100, 20)
+    w_statusz = st.sidebar.slider("Státusz és presztízs", 0, 100, 40)
+else:
+    st.sidebar.info(
+        "**Alapértelmezett súlyok (Költség / Ár / Státusz):**\n"
+        "- **Kisautók:** 45% / 45% / 10%\n"
+        "- **Kompaktok:** 45% / 35% / 20%\n"
+        "- **SUV-ok:** 40% / 30% / 30%\n"
+        "- **Közép & Felső:** 35% / 20% / 45%\n"
+        "- **Szuperluxus:** 15% / 10% / 75%"
+    )
 
 # Kalkulációk
 if idotav == "5 év":
@@ -69,12 +93,16 @@ df["Pont_TCO"] = 100 * (df["Netto_TCO"].max() - df["Netto_TCO"]) / (df["Netto_TC
 df["Pont_Ar"] = 100 * (df["Uj_ar"].max() - df["Uj_ar"]) / (df["Uj_ar"].max() - df["Uj_ar"].min() + 0.01)
 df["Pont_Statusz"] = df["Statusz"] * 10
 
-osszsuly = max(w_netto_koltseg + w_uj_ar + w_statusz, 1)
-df["Index"] = (
-    df["Pont_TCO"] * w_netto_koltseg +
-    df["Pont_Ar"] * w_uj_ar +
-    df["Pont_Statusz"] * w_statusz
-) / osszsuly
+# Súlyozott Index számítása soronként
+def szamol_index(row):
+    if suly_mod == "Egyéni (csúszkákkal állítható)":
+        wk, wa, ws = w_netto_koltseg, w_uj_ar, w_statusz
+    else:
+        wk, wa, ws = kategoria_sulyok.get(row["Kategoria"], (40, 20, 40))
+    osszsuly = max(wk + wa + ws, 1)
+    return (row["Pont_TCO"] * wk + row["Pont_Ar"] * wa + row["Pont_Statusz"] * ws) / osszsuly
+
+df["Index"] = df.apply(szamol_index, axis=1)
 
 df = df.sort_values(by="Index", ascending=False).reset_index(drop=True)
 df.index += 1
