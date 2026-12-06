@@ -351,9 +351,10 @@ with tab3:
 
     auto_kartya(col_a, "🅰️ 1. Autó (pl. Saját / Jelenlegi)", idx1)
     auto_kartya(col_b, "🅱️ 2. Autó (pl. Feleség / Kiszemelt)", idx2)
-    # --- EXPORT / LETÖLTÉS GOMB ---
+
+    # --- EXPORT / LETÖLTÉS GOMBOK (CSV + PDF) ---
     st.markdown("---")
-    st.subheader("📥 Összehasonlító riport letöltése (Excel / CSV)")
+    st.subheader("📥 Összehasonlító riport letöltése")
 
     def riport_sor(cim, alap_index):
         m_nev = st.session_state.get(f"select_{cim}", modellek[alap_index])
@@ -394,19 +395,56 @@ with tab3:
             "Jellemző típushibák": s["Tipushibak"]
         }
 
-    riport_df = pd.DataFrame([
-        riport_sor("🅰️ 1. Autó (pl. Saját / Jelenlegi)", idx1),
-        riport_sor("🅱️ 2. Autó (pl. Feleség / Kiszemelt)", idx2)
-    ])
+    r1 = riport_sor("1. Autó (Saját / Jelenlegi)", idx1)
+    r2 = riport_sor("2. Autó (Feleség / Kiszemelt)", idx2)
+    riport_df = pd.DataFrame([r1, r2])
 
-    # UTF-8-SIG kódolás, hogy az Excel azonnal helyesen nyissa meg az ékezetes magyar betűket
+    # PDF generálás (magyar ékezetek biztonságos kezelésével)
+    from fpdf import FPDF
+    def ekezet_tiszta(szoveg):
+        csere = {"ő": "o", "Ő": "O", "ű": "u", "Ű": "U"}
+        for k, v in csere.items():
+            szoveg = str(szoveg).replace(k, v)
+        return szoveg.encode("latin-1", "replace").decode("latin-1")
+
+    pdf = FPDF()
+    pdf.add_page()
+    pdf.set_font("Helvetica", "B", 16)
+    pdf.cell(0, 10, ekezet_tiszta("Auto Koltseg, Ertekvesztes es Statusz Riport"), ln=True)
+    pdf.set_font("Helvetica", "", 11)
+    pdf.cell(0, 8, ekezet_tiszta(f"Eves futasteljesitmeny: {eves_km:,} km | Uzemanyag: {uzemanyag_ar} Ft/l"), ln=True)
+    pdf.ln(5)
+
+    for r in [r1, r2]:
+        pdf.set_font("Helvetica", "B", 13)
+        pdf.cell(0, 9, ekezet_tiszta(f"{r['Szerep']}: {r['Modell']}"), ln=True)
+        pdf.set_font("Helvetica", "", 10)
+        sorok = [
+            f"Kategoria: {r['Kategória']} | Statusz: {r['Státusz (1-10)']}/10 | Vasarlas: {r['Vásárlási mód']}",
+            f"Eves ertekvesztes: {r['Éves értékvesztés (eFt)']} eFt | Uzemanyag+Aram: {r['Éves üzemanyag + áram (eFt)']} eFt",
+            f"CASCO+KGFB: {r['Éves CASCO + KGFB (eFt)']} eFt | Ado+Szerviz+Gumi: {r['Éves adó + szerviz + gumi (eFt)']} eFt",
+            f"OSSZES EVES KOLTSEG: {r['Teljes éves költség (eFt)']} eFt ({r['Teljes havi költség (eFt)']} eFt / ho | {r['1 km valós költsége (Ft)']:.0f} Ft/km)",
+            f"Jellemzo tipushibak: {r['Jellemző típushibák']}"
+        ]
+        for s_txt in sorok:
+            pdf.multi_cell(0, 6, ekezet_tiszta(s_txt))
+        pdf.ln(4)
+
+    pdf_bytes = bytes(pdf.output())
     csv_export = riport_df.to_csv(index=False, sep=";").encode("utf-8-sig")
 
-    st.download_button(
-        label="⬇️ Párbaj és éves költségriport letöltése (Excel / CSV)",
+    b1, b2 = st.columns(2)
+    b1.download_button(
+        label="⬇️ Letöltés Excel / CSV formátumban",
         data=csv_export,
-        file_name="auto_koltseg_parbaj_riport.csv",
+        file_name="auto_koltseg_parbaj.csv",
         mime="text/csv"
+    )
+    b2.download_button(
+        label="📄 Letöltés nyomtatható PDF riportként",
+        data=pdf_bytes,
+        file_name="auto_koltseg_parbaj.pdf",
+        mime="application/pdf"
     )
 
 
