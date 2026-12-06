@@ -351,5 +351,62 @@ with tab3:
 
     auto_kartya(col_a, "🅰️ 1. Autó (pl. Saját / Jelenlegi)", idx1)
     auto_kartya(col_b, "🅱️ 2. Autó (pl. Feleség / Kiszemelt)", idx2)
+    # --- EXPORT / LETÖLTÉS GOMB ---
+    st.markdown("---")
+    st.subheader("📥 Összehasonlító riport letöltése (Excel / CSV)")
+
+    def riport_sor(cim, alap_index):
+        m_nev = st.session_state.get(f"select_{cim}", modellek[alap_index])
+        s = df_all[df_all["Modell"] == m_nev].iloc[0]
+        vetel_kor = st.session_state.get(f"kor_{cim}", "Újonnan (0 évesen)")
+        l_100 = st.session_state.get(f"l_{cim}", 0.0)
+        kwh_100 = st.session_state.get(f"kwh_{cim}", 0.0)
+        otthoni_arany = st.session_state.get(f"ott_{cim}", 80) if kwh_100 > 0 else 100
+        casco_kgfb_ev = st.session_state.get(f"bizt_{cim}", 0)
+        ado_gumi_szerviz_ev = st.session_state.get(f"ado_{cim}", 0)
+
+        if vetel_kor == "Újonnan (0 évesen)":
+            eves_ertekvesztes_eft = ((s["Uj_ar"] - s["Ertek_10ev"]) / 10.0) * 1000.0
+        elif vetel_kor == "1,5–2 évesen":
+            eves_ertekvesztes_eft = (((s["Uj_ar"] * 0.78) - s["Ertek_10ev"]) / 8.5) * 1000.0
+        else:
+            eves_ertekvesztes_eft = ((s["Ertek_5ev"] - s["Ertek_10ev"]) / 5.0) * 1000.0
+
+        eves_uzemanyag_eft = ((eves_km / 100.0) * l_100 * uzemanyag_ar) / 1000.0
+        atlag_aram_ar = (aram_ar_otthon * (otthoni_arany / 100.0)) + (aram_ar_utcai * (1 - otthoni_arany / 100.0))
+        eves_aram_eft = ((eves_km / 100.0) * kwh_100 * atlag_aram_ar) / 1000.0
+        osszes_eves_eft = eves_uzemanyag_eft + eves_aram_eft + casco_kgfb_ev + ado_gumi_szerviz_ev + eves_ertekvesztes_eft
+
+        return {
+            "Szerep": cim,
+            "Modell": m_nev,
+            "Kategória": s["Kategoria"],
+            "Státusz (1-10)": s["Statusz"],
+            "Vásárlási mód": vetel_kor,
+            "Éves futás (km)": eves_km,
+            "Éves értékvesztés (eFt)": round(eves_ertekvesztes_eft, 1),
+            "Éves üzemanyag + áram (eFt)": round(eves_uzemanyag_eft + eves_aram_eft, 1),
+            "Éves CASCO + KGFB (eFt)": casco_kgfb_ev,
+            "Éves adó + szerviz + gumi (eFt)": ado_gumi_szerviz_ev,
+            "Teljes éves költség (eFt)": round(osszes_eves_eft, 1),
+            "Teljes havi költség (eFt)": round(osszes_eves_eft / 12.0, 1),
+            "1 km valós költsége (Ft)": round((osszes_eves_eft * 1000.0) / eves_km, 0),
+            "Jellemző típushibák": s["Tipushibak"]
+        }
+
+    riport_df = pd.DataFrame([
+        riport_sor("🅰️ 1. Autó (pl. Saját / Jelenlegi)", idx1),
+        riport_sor("🅱️ 2. Autó (pl. Feleség / Kiszemelt)", idx2)
+    ])
+
+    # UTF-8-SIG kódolás, hogy az Excel azonnal helyesen nyissa meg az ékezetes magyar betűket
+    csv_export = riport_df.to_csv(index=False, sep=";").encode("utf-8-sig")
+
+    st.download_button(
+        label="⬇️ Párbaj és éves költségriport letöltése (Excel / CSV)",
+        data=csv_export,
+        file_name="auto_koltseg_parbaj_riport.csv",
+        mime="text/csv"
+    )
 
 
