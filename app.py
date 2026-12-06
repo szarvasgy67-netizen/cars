@@ -277,68 +277,59 @@ with tab2:
         st.info(f"**Adózási megjegyzés:** {afa_megjegyzes}")
 
 # ------------------------------------------
-# TAB 3: TELJES ÉVES FENNTARTÁS & PÁRBAJ
+# TAB 3: TELJES ÉVES FENNTARTÁS & PÁRBAJ (VALÓS ADATOKKAL)
 # ------------------------------------------
 with tab3:
     st.subheader("🧾 Valós Éves Fenntartási Költség & Két Autó Összehasonlítása")
-    st.markdown("Add meg a használati szokásaidat, és hasonlíts össze **két konkrét autót** egymás mellett (pl. a családi flottátokat)!")
+    st.markdown("Írd be a **saját valós adataidat** (fedélzeti számítógépes fogyasztás, biztosítás, adók), sablonbecslések nélkül!")
 
     p1, p2, p3, p4 = st.columns(4)
-    eves_km = p1.number_input("Éves futásteljesítmény (km):", 5000, 100000, 20000, step=2500)
-    uzemanyag_ar = p2.number_input("Benzin / Dízel ár (Ft/liter):", 450, 900, 610, step=10)
-    aram_ar_otthon = p3.number_input("Otthoni áram ár (Ft/kWh):", 35, 150, 70, step=5)
-    aram_ar_utcai = p4.number_input("Utcai villámtöltő ár (Ft/kWh):", 150, 400, 240, step=10)
-
-    def becsult_fogyasztas_es_ado(modell_nev, vetelar_mft):
-        if any(x in modell_nev for x in ["Tesla", "ID.3", "Born", "EX30", "MG4", "BYD Atto", "Electric"]):
-            hajtas = "Tisztán elektromos (BEV)"
-            fogy_l = 0.0
-            fogy_kwh = 17.5
-            cegautoado_ho = 0
-        elif any(x in modell_nev for x in ["PHEV", "Plug-in", "25e", "30e", "330e", "530e", "50e", "T8", "450h+", "DM-i", "Across"]):
-            hajtas = "Plug-in Hybrid (PHEV)"
-            fogy_l = 3.2
-            fogy_kwh = 11.0
-            cegautoado_ho = 22000
-        elif "Hybrid" in modell_nev or "e:HEV" in modell_nev or "300h" in modell_nev or "350h" in modell_nev or "e-Power" in modell_nev:
-            hajtas = "Öntöltő Hybrid (HEV)"
-            fogy_l = 5.4
-            fogy_kwh = 0.0
-            cegautoado_ho = 28000
-        else:
-            hajtas = "Benzin / Dízel (ICE)"
-            fogy_l = 7.2 if vetelar_mft < 25 else 9.8
-            fogy_kwh = 0.0
-            cegautoado_ho = 32000 if vetelar_mft < 25 else 54000
-        return hajtas, fogy_l, fogy_kwh, cegautoado_ho
+    eves_km = p1.number_input("Éves futásteljesítmény (km):", 1000, 150000, 20000, step=1000)
+    uzemanyag_ar = p2.number_input("Üzemanyagár (Ft/liter):", 400, 1000, 610, step=10)
+    aram_ar_otthon = p3.number_input("Otthoni áramár (Ft/kWh):", 30, 200, 70, step=5)
+    aram_ar_utcai = p4.number_input("Utcai töltőár (Ft/kWh):", 100, 450, 240, step=10)
 
     col_a, col_b = st.columns(2)
 
     def auto_kartya(oszlop, cim, alap_index):
         with oszlop:
             st.markdown(f"### {cim}")
-            m_nev = st.selectbox("Modell:", df_all["Modell"].tolist(), index=alap_index, key=f"select_{cim}")
+            m_nev = st.selectbox("Modell kiválasztása:", df_all["Modell"].tolist(), index=alap_index, key=f"select_{cim}")
             s = df_all[df_all["Modell"] == m_nev].iloc[0]
 
-            hajtas, fogy_l, fogy_kwh, cegautoado_ho = becsult_fogyasztas_es_ado(m_nev, s["Uj_ar"])
-            st.caption(f"Érzékelt hajtáslánc: **{hajtas}** | Státusz: **{s['Statusz']}/10**")
+            vetel_kor = st.radio(
+                "Vásárláskori életkor:",
+                ["Újonnan (0 évesen)", "1,5–2 évesen", "5 évesen"],
+                horizontal=True,
+                key=f"kor_{cim}"
+            )
+
+            st.caption(f"Kategória: **{s['Kategoria']}** | Státusz: **{s['Statusz']}/10**")
 
             c1, c2 = st.columns(2)
-            l_100 = c1.number_input("Átlagfogyasztás (liter/100 km):", 0.0, 25.0, fogy_l, step=0.2, key=f"l_{cim}_{m_nev}")
-            kwh_100 = c2.number_input("Áramfogyasztás (kWh/100 km):", 0.0, 35.0, fogy_kwh, step=0.5, key=f"kwh_{cim}_{m_nev}")
+            l_100 = c1.number_input("Valós benzinfogyasztás (l/100 km):", 0.0, 30.0, 0.0, step=0.1, key=f"l_{cim}")
+            kwh_100 = c2.number_input("Valós áramfogyasztás (kWh/100 km):", 0.0, 40.0, 0.0, step=0.5, key=f"kwh_{cim}")
 
-            otthoni_arany = st.slider("Otthoni töltés aránya (%):", 0, 100, 80, step=10, key=f"ott_{cim}_{m_nev}") if kwh_100 > 0 else 100
-            casco_kgfb_ev = st.number_input("Éves CASCO + KGFB (ezer Ft):", 80, 2500, int(s["Uj_ar"] * 22), step=20, key=f"bizt_{cim}_{m_nev}")
-            ado_gumi_ev = st.number_input("Éves adók + gumi amortizáció (ezer Ft):", 50, 1500, int((cegautoado_ho * 12 / 1000) + 120), step=20, key=f"ado_{cim}_{m_nev}")
+            otthoni_arany = st.slider("Otthoni töltés aránya (%):", 0, 100, 80, step=5, key=f"ott_{cim}") if kwh_100 > 0 else 100
+
+            c3, c4 = st.columns(2)
+            casco_kgfb_ev = c3.number_input("Éves CASCO + KGFB (ezer Ft):", 0, 3000, 0, step=10, key=f"bizt_{cim}")
+            ado_gumi_szerviz_ev = c4.number_input("Éves adó + szerviz + gumi (ezer Ft):", 0, 3000, 0, step=10, key=f"ado_{cim}")
+
+            # Értékvesztés számítása az adatbázis alapján
+            if vetel_kor == "Újonnan (0 évesen)":
+                eves_ertekvesztes_eft = ((s["Uj_ar"] - s["Ertek_10ev"]) / 10.0) * 1000.0
+            elif vetel_kor == "1,5–2 évesen":
+                vetel_2ev = s["Uj_ar"] * 0.78
+                eves_ertekvesztes_eft = ((vetel_2ev - s["Ertek_10ev"]) / 8.5) * 1000.0
+            else:
+                eves_ertekvesztes_eft = ((s["Ertek_5ev"] - s["Ertek_10ev"]) / 5.0) * 1000.0
 
             eves_uzemanyag_eft = ((eves_km / 100.0) * l_100 * uzemanyag_ar) / 1000.0
             atlag_aram_ar = (aram_ar_otthon * (otthoni_arany / 100.0)) + (aram_ar_utcai * (1 - otthoni_arany / 100.0))
             eves_aram_eft = ((eves_km / 100.0) * kwh_100 * atlag_aram_ar) / 1000.0
 
-            eves_ertekvesztes_eft = ((s["Uj_ar"] - s["Ertek_10ev"]) / 10.0) * 1000.0
-            eves_szerviz_eft = (s["Szerviz_10ev"] / 10.0) * 1000.0
-
-            osszes_eves_eft = eves_uzemanyag_eft + eves_aram_eft + casco_kgfb_ev + ado_gumi_ev + eves_ertekvesztes_eft + eves_szerviz_eft
+            osszes_eves_eft = eves_uzemanyag_eft + eves_aram_eft + casco_kgfb_ev + ado_gumi_szerviz_ev + eves_ertekvesztes_eft
             havi_teljes_eft = osszes_eves_eft / 12.0
             km_koltseg_ft = (osszes_eves_eft * 1000.0) / eves_km
 
@@ -349,11 +340,10 @@ with tab3:
                 f"- **1 km valós költsége:** **{km_koltseg_ft:,.0f} Ft / km**"
             )
             with st.expander("Részletes éves bontás (ezer Ft/év)"):
-                st.write(f"- Értékvesztés (10 éves átlag): **{eves_ertekvesztes_eft:,.0f} eFt**")
-                st.write(f"- Szerviz és javítás: **{eves_szerviz_eft:,.0f} eFt**")
+                st.write(f"- Becsült éves értékvesztés: **{eves_ertekvesztes_eft:,.0f} eFt**")
                 st.write(f"- Üzemanyag + Áram: **{(eves_uzemanyag_eft + eves_aram_eft):,.0f} eFt**")
                 st.write(f"- CASCO + KGFB: **{casco_kgfb_ev:,.0f} eFt**")
-                st.write(f"- Adók + Gumiabroncs: **{ado_gumi_ev:,.0f} eFt**")
+                st.write(f"- Adó + Szerviz + Gumi: **{ado_gumi_szerviz_ev:,.0f} eFt**")
 
     modellek = df_all["Modell"].tolist()
     idx1 = next((i for i, m in enumerate(modellek) if "Mondeo" in m), 0)
@@ -361,4 +351,5 @@ with tab3:
 
     auto_kartya(col_a, "🅰️ 1. Autó (pl. Saját / Jelenlegi)", idx1)
     auto_kartya(col_b, "🅱️ 2. Autó (pl. Feleség / Kiszemelt)", idx2)
+
 
