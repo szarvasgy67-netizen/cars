@@ -427,24 +427,9 @@ with tab3:
             f"Jellemzo tipushibak: {r['Jellemző típushibák']}"
         ]
         for s_txt in sorok:
-            pdf.multi_cell(0, 6, ekezet_tiszta(s_txt))
+            pdf.set_x(pdf.l_margin)
+            pdf.multi_cell(0, 6, ekezet_tiszta(s_txt), new_x="LMARGIN", new_y="NEXT")
         pdf.ln(4)
 
-    pdf_bytes = bytes(pdf.output())
-    csv_export = riport_df.to_csv(index=False, sep=";").encode("utf-8-sig")
-
-    b1, b2 = st.columns(2)
-    b1.download_button(
-        label="⬇️ Letöltés Excel / CSV formátumban",
-        data=csv_export,
-        file_name="auto_koltseg_parbaj.csv",
-        mime="text/csv"
-    )
-    b2.download_button(
-        label="📄 Letöltés nyomtatható PDF riportként",
-        data=pdf_bytes,
-        file_name="auto_koltseg_parbaj.pdf",
-        mime="application/pdf"
-    )
 
 
